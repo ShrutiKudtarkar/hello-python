@@ -6,14 +6,14 @@ pipeline {
         SCANNER = 'SonarScanner'
         SONAR_PROJECT_KEY = 'hello-python'
         SONAR_API_TOKEN = credentials('sonar-token')  // Jenkins secret
-        SONAR_HOST_URL = 'http://34.41.178.220:9000'
+        SONAR_HOST_URL = 'http://34.93.29.136:9000'
     }
 
     stages {
         stage('Checkout') {
             steps {
                 git branch: 'main',
-                    url: 'https://github.com/aditidraut46/hello-python.git'
+                    url: 'https://github.com/ShrutiKudtarkar/hello-python.git'
             }
         }
 
@@ -23,8 +23,8 @@ pipeline {
                   echo "Installing dependencies..."
                   python3 -m pip install --upgrade pip
                   pip3 install --user -r requirements.txt
-                  
-                  echo " Running tests..."
+
+                  echo "Running tests..."
                   python3 -m pytest -q
                 '''
             }
@@ -35,7 +35,7 @@ pipeline {
                 withSonarQubeEnv("${SONARQUBE}") {
                     withEnv(["PATH+SONAR=${tool SCANNER}/bin"]) {
                         sh '''
-                          echo "Running SonarQube scan asynchronously..."
+                          echo "Running SonarQube scan..."
                           sonar-scanner \
                             -Dsonar.projectKey=$SONAR_PROJECT_KEY \
                             -Dsonar.sources=. \
@@ -52,18 +52,19 @@ pipeline {
             steps {
                 sshagent(credentials: ['gce-ssh']) {
                     sh '''
-                        echo "Deploying with systemd..."
+                        echo "Deploying to App VM via SSH..."
 
-                        ssh -o StrictHostKeyChecking=no aditidraut46@34.16.36.23 "mkdir -p /home/aditidraut46/app"
-                        scp -o StrictHostKeyChecking=no -r * aditidraut46@34.16.36.23:/home/aditidraut46/app/
+                        ssh -o StrictHostKeyChecking=no shruti_clg1@35.244.3.101 "mkdir -p /home/shruti_clg1/app"
+                        scp -o StrictHostKeyChecking=no -r * shruti_clg1@35.244.3.101:/home/shruti_clg1/app/
 
-                        ssh -o StrictHostKeyChecking=no aditidraut46@34.16.36.23 "
+                        ssh -o StrictHostKeyChecking=no shruti_clg1@35.244.3.101 "
                           sudo systemctl daemon-reload &&
                           sudo systemctl restart flaskapp &&
                           sudo systemctl enable flaskapp
                         "
 
-                        echo "Deployment complete. Check: curl http://34.16.36.23:8080"
+                        echo "Deployment complete."
+                        echo "Test with: curl http://35.244.3.101:8080"
                     '''
                 }
             }
@@ -72,13 +73,12 @@ pipeline {
         stage('Optional: Check SonarQube Quality Gate') {
             steps {
                 script {
-                    echo "Fetching SonarQube Quality Gate result (non-blocking)..."
+                    echo "Checking SonarQube Quality Gate result..."
                     sh """
                       curl -s -u $SONAR_API_TOKEN: \
                         "$SONAR_HOST_URL/api/qualitygates/project_status?projectKey=$SONAR_PROJECT_KEY" \
                         | jq '.projectStatus.status'
                     """
-                    echo "You can manually inspect the SonarQube dashboard for full details."
                 }
             }
         }
@@ -86,10 +86,10 @@ pipeline {
 
     post {
         success {
-            echo " Pipeline Succeeded"
+            echo "✅ Pipeline Succeeded"
         }
         failure {
-            echo " Pipeline Failed"
+            echo "❌ Pipeline Failed"
         }
     }
 }
